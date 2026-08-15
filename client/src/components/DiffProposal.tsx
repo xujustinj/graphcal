@@ -49,6 +49,13 @@ function renderOperation(operation: GraphDiff["operations"][number], index: numb
       </li>
     );
   }
+  if (operation.op === "set_trust") {
+    return (
+      <li key={index}>
+        Set {operation.target} <strong>{operation.target_id}</strong> trust to {operation.trust}
+      </li>
+    );
+  }
   return (
     <li key={index}>
       Update entity <strong>{operation.entity_id}</strong>

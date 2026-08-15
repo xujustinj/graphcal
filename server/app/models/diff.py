@@ -8,6 +8,7 @@ from .channel import Channel
 from .graph import Entity, Fact
 from .mention import Mention
 from .provenance import Provenance
+from .trust import Trust
 
 
 class AddEntityOp(BaseModel):
@@ -39,6 +40,13 @@ class UpdateGapOp(BaseModel):
     attempts: int | None = None
 
 
+class SetTrustOp(BaseModel):
+    op: Literal["set_trust"] = "set_trust"
+    target: Literal["entity", "fact", "mention"]
+    target_id: str
+    trust: Trust
+
+
 class UpdateEntityOp(BaseModel):
     op: Literal["update_entity"] = "update_entity"
     entity_id: str
@@ -52,7 +60,15 @@ class UpdateEntityOp(BaseModel):
 
 
 DiffOperation = Annotated[
-    Union[AddEntityOp, AddFactOp, AddMentionOp, AddChannelOp, UpdateEntityOp, UpdateGapOp],
+    Union[
+        AddEntityOp,
+        AddFactOp,
+        AddMentionOp,
+        AddChannelOp,
+        UpdateEntityOp,
+        UpdateGapOp,
+        SetTrustOp,
+    ],
     Field(discriminator="op"),
 ]
 
@@ -61,3 +77,4 @@ class GraphDiff(BaseModel):
     summary: str
     operations: list[DiffOperation] = Field(default_factory=list)
     provenance: Provenance | None = None
+    trust: Trust | None = None

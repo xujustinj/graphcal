@@ -50,4 +50,4 @@ This branch is a deliberate fresh start from the original project vision commit.
 
 The product goal is personal PMF: optimize for a single user experience before generalizing storage, sync, or relation rendering.
 
-GraphFS is **not** a channel. Channels ingest; GraphFS is the owned blob store plus graph-shaped views. Incomplete ingest (a dropbox cannot draw a bbox) opens **gaps** so the graph can heal instead of silently rotting. See [docs/architecture.md](docs/architecture.md).
+GraphFS is **not** a channel. Channels ingest; GraphFS is the owned blob store plus graph-shaped views. Incomplete ingest opens **gaps**. Automatic detections are stored at lower **trust** than user-approved or explicit labels and do not count as healed until you approve them. See [docs/architecture.md](docs/architecture.md).

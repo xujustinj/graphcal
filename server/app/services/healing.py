@@ -3,6 +3,7 @@ from __future__ import annotations
 from ..models.gap import Gap, GapKind, gap_id
 from ..models.graph import Entity, KnowledgeGraph
 from ..models.provenance import Provenance
+from ..models.trust import is_human_backed
 
 SPATIAL_LOCATOR_KINDS = {"bbox", "polygon", "mask", "spatiotemporal"}
 
@@ -27,12 +28,39 @@ def _reconcile_spatial_mention_gap(
         if mention.locator.kind in SPATIAL_LOCATOR_KINDS
     ]
 
-    if spatial:
+    trusted = [mention for mention in spatial if is_human_backed(mention.trust)]
+    automatic = [mention for mention in spatial if not is_human_backed(mention.trust)]
+
+    if trusted:
         if existing and existing.status in {"open", "proposed", "snoozed"}:
             index = graph.gaps.index(existing)
             graph.gaps[index] = existing.model_copy(
-                update={"status": "resolved", "resolved_by": spatial[0].id}
+                update={"status": "resolved", "resolved_by": trusted[0].id}
             )
+        return
+
+    if automatic:
+        mention = automatic[0]
+        if existing and existing.status == "dismissed":
+            return
+        payload = {
+            "status": "proposed",
+            "resolved_by": mention.id,
+            "detail": "Automatic detection needs user approval",
+        }
+        if existing is None:
+            graph.gaps.append(
+                Gap(
+                    id=gap_id(kind, entity.id),
+                    kind=kind,
+                    subject_id=entity.id,
+                    provenance=provenance,
+                    **payload,
+                )
+            )
+        elif existing.status in {"open", "proposed", "snoozed"}:
+            index = graph.gaps.index(existing)
+            graph.gaps[index] = existing.model_copy(update=payload)
         return
 
     if existing is None:

@@ -6,13 +6,17 @@ from ..models.diff import (
     AddFactOp,
     AddMentionOp,
     GraphDiff,
+    SetTrustOp,
     UpdateEntityOp,
     UpdateGapOp,
 )
 from ..models.graph import Entity, Fact, KnowledgeGraph
 from ..models.mention import Mention
 from ..models.provenance import Provenance
+from ..models.trust import Trust, resolve_trust
 from .healing import reconcile_gaps
+
+TRUST_RANK = {"automatic": 0, "approved": 1, "explicit": 2}
 
 
 class DiffApplyError(ValueError):
@@ -25,10 +29,11 @@ def apply_diff(graph: KnowledgeGraph, diff: GraphDiff) -> KnowledgeGraph:
     pending_mention_ids: set[str] = {mention.id for mention in updated.mentions}
     pending_channel_ids: set[str] = {channel.id for channel in updated.channels}
     provenance = diff.provenance
+    diff_trust = diff.trust
 
     for operation in diff.operations:
         if isinstance(operation, AddEntityOp):
-            entity = operation.entity
+            entity = _with_trust(operation.entity, diff_trust)
             if entity.id in pending_entity_ids:
                 raise DiffApplyError(f"Entity already exists: {entity.id}")
             if entity.entity_type == "self" and any(
@@ -55,6 +60,7 @@ def apply_diff(graph: KnowledgeGraph, diff: GraphDiff) -> KnowledgeGraph:
 
         if isinstance(operation, AddFactOp):
             fact = _with_provenance(operation.fact, provenance)
+            fact = _with_trust(fact, diff_trust)
             if fact.subject_id not in pending_entity_ids:
                 raise DiffApplyError(f"Unknown subject entity: {fact.subject_id}")
             if fact.object_id not in pending_entity_ids:
@@ -67,6 +73,7 @@ def apply_diff(graph: KnowledgeGraph, diff: GraphDiff) -> KnowledgeGraph:
 
         if isinstance(operation, AddMentionOp):
             mention = _with_provenance(operation.mention, provenance)
+            mention = _with_trust(mention, diff_trust)
             if mention.entity_id not in pending_entity_ids:
                 raise DiffApplyError(f"Unknown mentioned entity: {mention.entity_id}")
             artifact = updated.entity_by_id(mention.artifact_id)
@@ -109,8 +116,42 @@ def apply_diff(graph: KnowledgeGraph, diff: GraphDiff) -> KnowledgeGraph:
             )
             continue
 
+        if isinstance(operation, SetTrustOp):
+            _apply_set_trust(updated, operation)
+            continue
+
     reconcile_gaps(updated, provenance)
     return updated
+
+
+def _with_trust(record, diff_trust: Trust | None):
+    stamped = resolve_trust(record.trust, diff_trust)
+    if record.trust == stamped:
+        return record
+    return record.model_copy(update={"trust": stamped})
+
+
+def _apply_set_trust(graph: KnowledgeGraph, operation: SetTrustOp) -> None:
+    if operation.target == "entity":
+        record = graph.entity_by_id(operation.target_id)
+        collection = graph.entities
+    elif operation.target == "fact":
+        record = graph.fact_by_id(operation.target_id)
+        collection = graph.facts
+    else:
+        record = graph.mention_by_id(operation.target_id)
+        collection = graph.mentions
+
+    if record is None:
+        raise DiffApplyError(f"Unknown {operation.target}: {operation.target_id}")
+
+    current = record.trust or "automatic"
+    if TRUST_RANK[operation.trust] < TRUST_RANK[current]:
+        raise DiffApplyError(
+            f"Cannot downgrade trust from {current} to {operation.trust}"
+        )
+    index = collection.index(record)
+    collection[index] = record.model_copy(update={"trust": operation.trust})
 
 
 def _with_provenance(record: Fact | Mention, provenance: Provenance | None) -> Fact | Mention:

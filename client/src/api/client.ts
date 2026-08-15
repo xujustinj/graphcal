@@ -26,6 +26,6 @@ export function sendMessage(message: string): Promise<ChatResponse> {
 export function applyDiff(diff: GraphDiff): Promise<KnowledgeGraph> {
   return request<{ graph: KnowledgeGraph }>("/api/graph/apply", {
     method: "POST",
-    body: JSON.stringify({ diff }),
+    body: JSON.stringify({ diff: { ...diff, trust: diff.trust ?? "approved" } }),
   }).then((payload) => payload.graph);
 }

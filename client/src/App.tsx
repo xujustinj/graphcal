@@ -61,6 +61,20 @@ export default function App() {
     }
   }
 
+  async function handleApproveDetection(mentionId: string) {
+    setError(null);
+    try {
+      const updated = await applyDiff({
+        summary: "Approve automatic detection",
+        trust: "approved",
+        operations: [{ op: "set_trust", target: "mention", target_id: mentionId, trust: "approved" }],
+      });
+      setGraph(updated);
+    } catch (caught) {
+      setError(String(caught));
+    }
+  }
+
   async function handleDismissGap(gapId: string) {
     setError(null);
     try {
@@ -98,6 +112,7 @@ export default function App() {
           graph={graph}
           onFocus={setFocusedEntityId}
           onDismiss={handleDismissGap}
+          onApproveDetection={handleApproveDetection}
         />
         {error ? <div className="error-banner">{error}</div> : null}
       </aside>

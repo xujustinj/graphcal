@@ -67,7 +67,8 @@ export function factLabel(fact: Fact, graph: KnowledgeGraph): string {
     fact.attributes && typeof fact.attributes.rating === "number"
       ? ` [${fact.attributes.rating}]`
       : "";
-  return `${subjectName} ${fact.predicate.replaceAll("_", " ")} ${objectName}${time}${rating}`;
+  const trust = fact.trust === "automatic" ? " [auto]" : "";
+  return `${subjectName} ${fact.predicate.replaceAll("_", " ")} ${objectName}${time}${rating}${trust}`;
 }
 
 export function mentionLabel(mention: KnowledgeGraph["mentions"][number], graph: KnowledgeGraph): string {
@@ -75,7 +76,7 @@ export function mentionLabel(mention: KnowledgeGraph["mentions"][number], graph:
   const entity = graph.entities.find((item) => item.id === mention.entity_id);
   const artifactName = artifact ? entityLabel(artifact, graph) : mention.artifact_id;
   const entityName = entity ? entityLabel(entity, graph) : mention.entity_id;
-  return `${entityName} · ${mention.locator.kind} in ${artifactName}`;
+  return `${entityName} · ${mention.locator.kind} in ${artifactName}${mention.trust === "automatic" ? " [auto]" : ""}`;
 }
 
 export const ENTITY_COLORS: Record<string, string> = {

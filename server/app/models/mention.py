@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from .locator import Locator
 from .provenance import Provenance
+from .trust import Trust
 
 
 class Mention(BaseModel):
@@ -19,3 +20,4 @@ class Mention(BaseModel):
     time: str | None = None
     confidence: float | None = None
     provenance: Provenance | None = None
+    trust: Trust | None = None

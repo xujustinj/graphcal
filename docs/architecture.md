@@ -174,7 +174,24 @@ A later vision pass can add a second mention of `person_iu` on the same artifact
 
 ## Provenance
 
-Every diff, fact, and mention should be able to say **which channel** produced it and **whether a human or an extractor** was in the loop. That is how a Discord sentence and an Instagram JPEG stay distinguishable after they land in one graph. GraphFS does not appear here as a channel; it is the store the Instagram JPEG was written into.
+## Trust
+
+Provenance says *where* a claim came from. Trust says *whether a human stood behind it*.
+
+| Trust | Meaning | Example |
+|---|---|---|
+| **explicit** | You asserted the structure yourself | You drew a bbox; you typed a rating in the annotator |
+| **approved** | A machine proposed it and you accepted the diff | Chat extraction you applied; “yes that’s IU” |
+| **automatic** | Applied with no human confirmation | Detector bbox, Instagram “this account is IU”, dropbox ingest metadata |
+
+`POST /graph/apply` does **not** imply a human. Clients must set `diff.trust`. The web UI sets `approved`. Watchers set `automatic`. Drawing a region sets `explicit` on that mention.
+
+Default if omitted: `automatic` (under-trust, never over-trust). Approving a machine label elevates `automatic` → `approved`. Trust never downgrades.
+
+Automatic labels are real graph data — you can query them — but they do not count as healed. An automatic bbox leaves the spatial gap in `proposed` until you approve or dismiss. Queries and the timeline should treat `[auto]` as a lower tier than user-backed labels.
+
+Confidence (a detector score) is orthogonal: a 0.99 automatic box is still automatic.
+
 
 ## Graph rot and self-healing
 
@@ -196,7 +213,7 @@ Self-healing is the ordinary product loop aimed at gaps: propose a diff, a clien
 **Now (seams)**
 
 - Visual artifacts without bbox/polygon/mask open `missing_spatial_mention`
-- A later spatial mention resolves the gap; dismiss persists
+- A later **human-backed** spatial mention resolves the gap; automatic detections only mark it `proposed`
 - Open gaps are listed in the UI and dimmed on the timeline
 
 **Later**
@@ -218,6 +235,7 @@ Self-healing is the ordinary product loop aimed at gaps: propose a diff, a clien
 - Fact `attributes` for ratings and similar qualifiers
 - GraphFS blob store (`POST /api/artifacts`) and logical view paths
 - Gaps: visual ingest without a spatial mention opens work the healer can close
+- Trust tiers: `explicit` / `approved` / `automatic` on entities, facts, and mentions
 
 **Later**
 

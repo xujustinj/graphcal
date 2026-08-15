@@ -9,6 +9,7 @@ export type EntityType =
   | "channel";
 
 export type ClientKind = "natural_language" | "structured";
+export type Trust = "explicit" | "approved" | "automatic";
 
 export interface Provenance {
   channel_id: string;
@@ -53,6 +54,7 @@ export interface Entity {
   uri?: string | null;
   media_type?: string | null;
   content_hash?: string | null;
+  trust?: Trust | null;
 }
 
 export interface Fact {
@@ -66,6 +68,7 @@ export interface Fact {
   source_message?: string | null;
   attributes?: Record<string, unknown> | null;
   provenance?: Provenance | null;
+  trust?: Trust | null;
 }
 
 export interface Mention {
@@ -76,6 +79,7 @@ export interface Mention {
   time?: string | null;
   confidence?: number | null;
   provenance?: Provenance | null;
+  trust?: Trust | null;
 }
 
 export type GapKind =
@@ -157,18 +161,27 @@ export interface UpdateEntityOp {
   content_hash?: string | null;
 }
 
+export interface SetTrustOp {
+  op: "set_trust";
+  target: "entity" | "fact" | "mention";
+  target_id: string;
+  trust: Trust;
+}
+
 export type DiffOperation =
   | AddEntityOp
   | AddFactOp
   | AddMentionOp
   | AddChannelOp
   | UpdateEntityOp
-  | UpdateGapOp;
+  | UpdateGapOp
+  | SetTrustOp;
 
 export interface GraphDiff {
   summary: string;
   operations: DiffOperation[];
   provenance?: Provenance | null;
+  trust?: Trust | null;
 }
 
 export interface ChatResponse {

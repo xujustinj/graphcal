@@ -9,6 +9,7 @@ from .channel import Channel, WEB_CHAT_CHANNEL_ID, web_chat_channel
 from .gap import Gap
 from .mention import Mention
 from .provenance import Provenance
+from .trust import Trust
 
 EntityType = Literal[
     "self",
@@ -36,6 +37,7 @@ class Entity(BaseModel):
     uri: str | None = None
     media_type: str | None = None
     content_hash: str | None = None
+    trust: Trust | None = None
 
 
 class Fact(BaseModel):
@@ -49,6 +51,7 @@ class Fact(BaseModel):
     source_message: str | None = None
     attributes: dict[str, Any] | None = None
     provenance: Provenance | None = None
+    trust: Trust | None = None
 
 
 class ChatMessage(BaseModel):
@@ -103,6 +106,9 @@ class KnowledgeGraph(BaseModel):
 
     def mention_by_id(self, mention_id: str) -> Mention | None:
         return next((m for m in self.mentions if m.id == mention_id), None)
+
+    def fact_by_id(self, fact_id: str) -> Fact | None:
+        return next((f for f in self.facts if f.id == fact_id), None)
 
     def gap_by_id(self, gap_id: str) -> Gap | None:
         return next((g for g in self.gaps if g.id == gap_id), None)

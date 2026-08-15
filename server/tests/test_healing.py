@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.models.diff import AddEntityOp, AddMentionOp, GraphDiff, UpdateGapOp
+from app.models.diff import AddEntityOp, AddMentionOp, GraphDiff, SetTrustOp, UpdateGapOp
 from app.models.gap import gap_id
 from app.models.graph import Entity, KnowledgeGraph
 from app.models.locator import ArtifactLocator, BBoxLocator
@@ -63,6 +63,7 @@ def test_bbox_mention_resolves_spatial_gap() -> None:
         graph,
         GraphDiff(
             summary="Alice's face",
+            trust="explicit",
             operations=[
                 AddEntityOp(entity=Entity(id="person_alice", entity_type="person", name="Alice")),
                 AddMentionOp(
@@ -81,6 +82,7 @@ def test_bbox_mention_resolves_spatial_gap() -> None:
     assert gap.status == "resolved"
     assert gap.resolved_by == "mention_face"
     assert healed.open_gaps() == []
+    assert healed.mention_by_id("mention_face").trust == "explicit"
 
 
 def test_dismissed_spatial_gap_is_not_reopened() -> None:
@@ -101,3 +103,49 @@ def test_dismissed_spatial_gap_is_not_reopened() -> None:
     assert still is not None
     assert still.status == "dismissed"
     assert dismissed.open_gaps() == []
+
+
+def test_automatic_bbox_stays_proposed_until_approved() -> None:
+    graph = apply_diff(
+        KnowledgeGraph.empty(),
+        GraphDiff(summary="Drop a photo", operations=[AddEntityOp(entity=_photo())]),
+    )
+    detected = apply_diff(
+        graph,
+        GraphDiff(
+            summary="Detector thinks this is Alice",
+            trust="automatic",
+            operations=[
+                AddEntityOp(entity=Entity(id="person_alice", entity_type="person", name="Alice")),
+                AddMentionOp(
+                    mention=Mention(
+                        id="mention_face",
+                        entity_id="person_alice",
+                        artifact_id="artifact_photo",
+                        locator=BBoxLocator(x=0.1, y=0.1, width=0.2, height=0.2),
+                    )
+                ),
+            ],
+        ),
+    )
+    gap = detected.gap_by_id(gap_id("missing_spatial_mention", "artifact_photo"))
+    assert gap is not None
+    assert gap.status == "proposed"
+    assert detected.mention_by_id("mention_face").trust == "automatic"
+    assert detected.open_gaps() == [gap]
+
+    approved = apply_diff(
+        detected,
+        GraphDiff(
+            summary="User approved the detection",
+            trust="approved",
+            operations=[
+                SetTrustOp(target="mention", target_id="mention_face", trust="approved"),
+            ],
+        ),
+    )
+    gap = approved.gap_by_id(gap_id("missing_spatial_mention", "artifact_photo"))
+    assert gap is not None
+    assert gap.status == "resolved"
+    assert approved.mention_by_id("mention_face").trust == "approved"
+    assert approved.open_gaps() == []
