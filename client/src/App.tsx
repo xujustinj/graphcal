@@ -4,6 +4,7 @@ import { applyDiff, fetchGraph, sendMessage } from "./api/client";
 import { ChatPanel } from "./components/ChatPanel";
 import { DiffProposal } from "./components/DiffProposal";
 import { EntityFocus } from "./components/EntityFocus";
+import { HealingQueue } from "./components/HealingQueue";
 import { TimelineScene } from "./components/TimelineScene";
 import type { GraphDiff, KnowledgeGraph } from "./types/graph";
 
@@ -60,6 +61,19 @@ export default function App() {
     }
   }
 
+  async function handleDismissGap(gapId: string) {
+    setError(null);
+    try {
+      const updated = await applyDiff({
+        summary: "Dismiss gap",
+        operations: [{ op: "update_gap", gap_id: gapId, status: "dismissed" }],
+      });
+      setGraph(updated);
+    } catch (caught) {
+      setError(String(caught));
+    }
+  }
+
   if (loading || !graph) {
     return <div className="app-shell loading">Loading GraphCal...</div>;
   }
@@ -79,6 +93,11 @@ export default function App() {
           applying={applying}
           onApply={handleApplyDiff}
           onDismiss={() => setPendingDiff(null)}
+        />
+        <HealingQueue
+          graph={graph}
+          onFocus={setFocusedEntityId}
+          onDismiss={handleDismissGap}
         />
         {error ? <div className="error-banner">{error}</div> : null}
       </aside>

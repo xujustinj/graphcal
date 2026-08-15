@@ -9,6 +9,7 @@ from .graphfs.store import BlobStore
 from .graphfs.view import view_paths
 from .models.channel import WEB_CHAT_CHANNEL_ID, Channel
 from .models.diff import AddChannelOp, GraphDiff
+from .models.gap import Gap
 from .models.graph import Entity, Fact, KnowledgeGraph
 from .models.mention import Mention
 from .services.diff_apply import DiffApplyError
@@ -45,6 +46,7 @@ class EntityFocusResponse(BaseModel):
     mentions: list[Mention]
     mentions_in_artifact: list[Mention]
     graphfs_paths: list[str] = []
+    gaps: list[Gap] = []
 
 
 class ArtifactPutResponse(BaseModel):
@@ -62,6 +64,11 @@ def get_graph() -> KnowledgeGraph:
 @router.get("/channels", response_model=list[Channel])
 def list_channels() -> list[Channel]:
     return store.load().channels
+
+
+@router.get("/gaps", response_model=list[Gap])
+def list_gaps() -> list[Gap]:
+    return store.load().open_gaps()
 
 
 @router.post("/channels", response_model=Channel)
@@ -95,6 +102,7 @@ def get_entity(entity_id: str) -> EntityFocusResponse:
         mentions=graph.mentions_of_entity(entity_id),
         mentions_in_artifact=graph.mentions_in_artifact(entity_id),
         graphfs_paths=view_paths(graph, entity),
+        gaps=graph.gaps_for_entity(entity_id),
     )
 
 

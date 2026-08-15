@@ -40,8 +40,12 @@ function EntityLine({
   const yStart = startDays * TIME_SCALE;
   const yEnd = endDays * TIME_SCALE;
   const color = ENTITY_COLORS[entity.entity_type] ?? "#e2e8f0";
+  const hasOpenGap = (graph.gaps ?? []).some(
+    (gap) =>
+      gap.subject_id === entity.id && (gap.status === "open" || gap.status === "proposed"),
+  );
   const dimmed =
-    focusedEntityId !== null && focusedEntityId !== entity.id && !isSelf;
+    (focusedEntityId !== null && focusedEntityId !== entity.id && !isSelf) || hasOpenGap;
   const opacity = dimmed ? 0.25 : 1;
 
   const points = useMemo(

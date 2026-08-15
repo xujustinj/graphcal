@@ -41,6 +41,14 @@ function renderOperation(operation: GraphDiff["operations"][number], index: numb
       </li>
     );
   }
+  if (operation.op === "update_gap") {
+    return (
+      <li key={index}>
+        Update gap <strong>{operation.gap_id}</strong>
+        {operation.status ? ` → ${operation.status}` : ""}
+      </li>
+    );
+  }
   return (
     <li key={index}>
       Update entity <strong>{operation.entity_id}</strong>

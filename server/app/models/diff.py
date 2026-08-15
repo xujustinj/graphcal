@@ -30,6 +30,15 @@ class AddChannelOp(BaseModel):
     channel: Channel
 
 
+class UpdateGapOp(BaseModel):
+    op: Literal["update_gap"] = "update_gap"
+    gap_id: str
+    status: str | None = None
+    detail: str | None = None
+    snooze_until: str | None = None
+    attempts: int | None = None
+
+
 class UpdateEntityOp(BaseModel):
     op: Literal["update_entity"] = "update_entity"
     entity_id: str
@@ -43,7 +52,7 @@ class UpdateEntityOp(BaseModel):
 
 
 DiffOperation = Annotated[
-    Union[AddEntityOp, AddFactOp, AddMentionOp, AddChannelOp, UpdateEntityOp],
+    Union[AddEntityOp, AddFactOp, AddMentionOp, AddChannelOp, UpdateEntityOp, UpdateGapOp],
     Field(discriminator="op"),
 ]
 

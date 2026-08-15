@@ -214,6 +214,20 @@ textarea {
   color: #cbd5e1;
 }
 
+.gap-link,
+.gap-dismiss {
+  border: none;
+  background: none;
+  color: #93c5fd;
+  padding: 0;
+  cursor: pointer;
+}
+
+.gap-dismiss {
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+
 .error-banner {
   padding: 0.75rem 1rem;
   border-radius: 12px;

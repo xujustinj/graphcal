@@ -176,6 +176,37 @@ A later vision pass can add a second mention of `person_iu` on the same artifact
 
 Every diff, fact, and mention should be able to say **which channel** produced it and **whether a human or an extractor** was in the loop. That is how a Discord sentence and an Instagram JPEG stay distinguishable after they land in one graph. GraphFS does not appear here as a channel; it is the store the Instagram JPEG was written into.
 
+## Graph rot and self-healing
+
+A mounted dropbox cannot draw a bbox. Instagram watchers will not wait for you. If incompleteness is implicit, the graph fills with files nobody will ever go back to. Rot is not “we ingested too much.” Rot is **work that was never named**.
+
+So the rule: **every incomplete ingest must open a gap.** A gap is a first-class work item (`missing_spatial_mention`, `unverified_fact`, `duplicate_entity`, `dangling_uri`, `open_interval`). Dismissing “no people in this photo” is also healing; it is negative evidence, and reconcile will not reopen it.
+
+Ways the system can close gaps without pretending the VFS can annotate:
+
+1. **Healing clients, same diff protocol.** A detector proposes bbox mention diffs for open `missing_spatial_mention` gaps. The one-image-at-a-time annotator is not an Instagram special case — it is the default healer for *any* open gap. Chat can close gaps too (“that’s Alice on the left”).
+2. **Queue, don’t quarantine.** Staging piles rot too. Incomplete artifacts stay in the graph and on the timeline, but dimmed, and they appear in an explicit gap list. If you cannot see the hole, you will not rectify it.
+3. **Propose, retry, then stop nagging.** Detectors increment `attempts`. After N ignored proposals, snooze. A better model later may reopen *open* gaps, never *dismissed* ones.
+4. **Decay in the view.** Unhealed visual artifacts render dashed/dim. Confirmed spatial mentions restore full opacity. The timeline tells the truth about confidence.
+5. **Compaction as a structured client.** A maintenance pass emits diffs: merge duplicate name clusters, drop mentions whose blob is gone, close `lives_in` intervals that contradict a later `moved_to`. Same apply path, provenance `channel_graphcal_healer`.
+6. **Priors, not silent facts.** “This Instagram account is IU” can justify a whole-artifact mention. It does **not** close a spatial gap. Clustering unknown faces can open `duplicate_entity` gaps (“are these the same person?”) instead of minting 40 junk identities.
+
+Self-healing is the ordinary product loop aimed at gaps: propose a diff, a client confirms or dismisses, reconcile. The dropbox is allowed to be lossy on the way in because the graph is not allowed to forget that it was.
+
+**Now (seams)**
+
+- Visual artifacts without bbox/polygon/mask open `missing_spatial_mention`
+- A later spatial mention resolves the gap; dismiss persists
+- Open gaps are listed in the UI and dimmed on the timeline
+
+**Later**
+
+- Detector client that proposes mention diffs for open gaps
+- Generalized annotator bound to `/api/gaps` instead of one channel
+- Compaction / entity-merge healer
+- Confidence decay and snooze schedules
+
+
 ## What v1 implements vs defers
 
 **Now**
@@ -186,11 +217,12 @@ Every diff, fact, and mention should be able to say **which channel** produced i
 - NL client = web chat; structured client = `POST /api/graph/apply`
 - Fact `attributes` for ratings and similar qualifiers
 - GraphFS blob store (`POST /api/artifacts`) and logical view paths
+- Gaps: visual ingest without a spatial mention opens work the healer can close
 
 **Later**
 
 - FUSE (or materialized hard links) mount: read-only views + writable `/inbox`
 - Discord / Instagram / `~/Photos` / Dropbox-the-product channel apps
 - NL query path ("what do I know about IU?")
-- Detectors that propose mention diffs from pixels
+- Detectors that propose mention diffs from pixels for open gaps
 - Relation geometry in the 3D view

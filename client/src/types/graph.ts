@@ -78,6 +78,27 @@ export interface Mention {
   provenance?: Provenance | null;
 }
 
+export type GapKind =
+  | "missing_spatial_mention"
+  | "unverified_fact"
+  | "duplicate_entity"
+  | "dangling_uri"
+  | "open_interval";
+
+export type GapStatus = "open" | "proposed" | "snoozed" | "resolved" | "dismissed";
+
+export interface Gap {
+  id: string;
+  kind: GapKind;
+  subject_id: string;
+  status: GapStatus;
+  detail?: string | null;
+  attempts?: number;
+  snooze_until?: string | null;
+  resolved_by?: string | null;
+  provenance?: Provenance | null;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -90,6 +111,7 @@ export interface KnowledgeGraph {
   entities: Entity[];
   facts: Fact[];
   mentions: Mention[];
+  gaps: Gap[];
   channels: Channel[];
   messages: ChatMessage[];
 }
@@ -114,6 +136,15 @@ export interface AddChannelOp {
   channel: Channel;
 }
 
+export interface UpdateGapOp {
+  op: "update_gap";
+  gap_id: string;
+  status?: string | null;
+  detail?: string | null;
+  snooze_until?: string | null;
+  attempts?: number | null;
+}
+
 export interface UpdateEntityOp {
   op: "update_entity";
   entity_id: string;
@@ -131,7 +162,8 @@ export type DiffOperation =
   | AddFactOp
   | AddMentionOp
   | AddChannelOp
-  | UpdateEntityOp;
+  | UpdateEntityOp
+  | UpdateGapOp;
 
 export interface GraphDiff {
   summary: string;

@@ -66,6 +66,25 @@ export function EntityFocus({ graph, entityId, onClose }: EntityFocusProps) {
 
       {entity.notes ? <p className="entity-notes">{entity.notes}</p> : null}
 
+      {(graph.gaps ?? []).some(
+        (gap) => gap.subject_id === entityId && (gap.status === "open" || gap.status === "proposed"),
+      ) ? (
+        <>
+          <h3>Gaps</h3>
+          <ul className="entity-facts">
+            {(graph.gaps ?? [])
+              .filter(
+                (gap) =>
+                  gap.subject_id === entityId &&
+                  (gap.status === "open" || gap.status === "proposed"),
+              )
+              .map((gap) => (
+                <li key={gap.id}>{gap.detail ?? gap.kind}</li>
+              ))}
+          </ul>
+        </>
+      ) : null}
+
       <h3>Facts</h3>
       {facts.length === 0 ? (
         <p className="entity-empty">No facts yet.</p>

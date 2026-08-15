@@ -7,10 +7,12 @@ from ..models.diff import (
     AddMentionOp,
     GraphDiff,
     UpdateEntityOp,
+    UpdateGapOp,
 )
 from ..models.graph import Entity, Fact, KnowledgeGraph
 from ..models.mention import Mention
 from ..models.provenance import Provenance
+from .healing import reconcile_gaps
 
 
 class DiffApplyError(ValueError):
@@ -93,6 +95,21 @@ def apply_diff(graph: KnowledgeGraph, diff: GraphDiff) -> KnowledgeGraph:
                 pending_entity_ids.add(channel.id)
             continue
 
+        if isinstance(operation, UpdateGapOp):
+            gap = updated.gap_by_id(operation.gap_id)
+            if gap is None:
+                raise DiffApplyError(f"Unknown gap: {operation.gap_id}")
+            index = updated.gaps.index(gap)
+            updated.gaps[index] = gap.model_copy(
+                update={
+                    key: value
+                    for key, value in operation.model_dump(exclude={"op", "gap_id"}).items()
+                    if value is not None
+                }
+            )
+            continue
+
+    reconcile_gaps(updated, provenance)
     return updated
 
 

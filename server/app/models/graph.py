@@ -6,6 +6,7 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from .channel import Channel, WEB_CHAT_CHANNEL_ID, web_chat_channel
+from .gap import Gap
 from .mention import Mention
 from .provenance import Provenance
 
@@ -62,6 +63,7 @@ class KnowledgeGraph(BaseModel):
     entities: list[Entity] = Field(default_factory=list)
     facts: list[Fact] = Field(default_factory=list)
     mentions: list[Mention] = Field(default_factory=list)
+    gaps: list[Gap] = Field(default_factory=list)
     channels: list[Channel] = Field(default_factory=list)
     messages: list[ChatMessage] = Field(default_factory=list)
 
@@ -101,6 +103,15 @@ class KnowledgeGraph(BaseModel):
 
     def mention_by_id(self, mention_id: str) -> Mention | None:
         return next((m for m in self.mentions if m.id == mention_id), None)
+
+    def gap_by_id(self, gap_id: str) -> Gap | None:
+        return next((g for g in self.gaps if g.id == gap_id), None)
+
+    def gaps_for_entity(self, entity_id: str) -> list[Gap]:
+        return [g for g in self.gaps if g.subject_id == entity_id]
+
+    def open_gaps(self) -> list[Gap]:
+        return [g for g in self.gaps if g.status in {"open", "proposed"}]
 
     def facts_for_entity(self, entity_id: str) -> list[Fact]:
         return [
