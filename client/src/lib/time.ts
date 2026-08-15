@@ -63,7 +63,19 @@ export function factLabel(fact: Fact, graph: KnowledgeGraph): string {
     fact.time ?? fact.time_start ?? fact.time_end
       ? ` (${fact.time ?? fact.time_start ?? fact.time_end})`
       : "";
-  return `${subjectName} ${fact.predicate.replaceAll("_", " ")} ${objectName}${time}`;
+  const rating =
+    fact.attributes && typeof fact.attributes.rating === "number"
+      ? ` [${fact.attributes.rating}]`
+      : "";
+  return `${subjectName} ${fact.predicate.replaceAll("_", " ")} ${objectName}${time}${rating}`;
+}
+
+export function mentionLabel(mention: KnowledgeGraph["mentions"][number], graph: KnowledgeGraph): string {
+  const artifact = graph.entities.find((entity) => entity.id === mention.artifact_id);
+  const entity = graph.entities.find((item) => item.id === mention.entity_id);
+  const artifactName = artifact ? entityLabel(artifact, graph) : mention.artifact_id;
+  const entityName = entity ? entityLabel(entity, graph) : mention.entity_id;
+  return `${entityName} · ${mention.locator.kind} in ${artifactName}`;
 }
 
 export const ENTITY_COLORS: Record<string, string> = {
@@ -73,4 +85,6 @@ export const ENTITY_COLORS: Record<string, string> = {
   event: "#f472b6",
   organization: "#a78bfa",
   thing: "#fbbf24",
+  artifact: "#94a3b8",
+  channel: "#64748b",
 };

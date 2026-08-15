@@ -7,8 +7,10 @@ from datetime import datetime, timezone
 from openai import OpenAI
 
 from ..config import OPENAI_API_KEY, OPENAI_MODEL
+from ..models.channel import WEB_CHAT_CHANNEL_ID
 from ..models.diff import AddEntityOp, AddFactOp, GraphDiff, UpdateEntityOp
 from ..models.graph import Entity, Fact, KnowledgeGraph, new_id
+from ..models.provenance import Provenance
 
 EXTRACTION_SYSTEM = """You extract personal knowledge into an egocentric temporal knowledge graph.
 
@@ -20,14 +22,32 @@ Rules:
 - Predicates are short snake_case verbs or phrases, e.g. works_at, lives_in, met, attended, knows.
 - Include ISO-8601 dates (YYYY-MM-DD) when time is explicit or strongly implied.
 - Prefer add_entity + add_fact operations. Use update_entity only to extend known time bounds or notes.
+- Do not invent artifacts or mentions unless the statement is clearly about a document, image, or file.
 - Return JSON matching the schema exactly.
 """
 
 
-def extract_diff(graph: KnowledgeGraph, message: str) -> GraphDiff:
+def extract_diff(
+    graph: KnowledgeGraph, message: str, *, channel_id: str = WEB_CHAT_CHANNEL_ID
+) -> GraphDiff:
     if OPENAI_API_KEY:
-        return _extract_with_openai(graph, message)
-    return _extract_with_heuristics(graph, message)
+        diff = _extract_with_openai(graph, message)
+    else:
+        diff = _extract_with_heuristics(graph, message)
+    return _with_nl_provenance(diff, channel_id)
+
+
+def _with_nl_provenance(diff: GraphDiff, channel_id: str) -> GraphDiff:
+    if diff.provenance is not None:
+        return diff
+    return diff.model_copy(
+        update={
+            "provenance": Provenance(
+                channel_id=channel_id,
+                client_kind="natural_language",
+            )
+        }
+    )
 
 
 def _extract_with_openai(graph: KnowledgeGraph, message: str) -> GraphDiff:
@@ -41,7 +61,15 @@ def _extract_with_openai(graph: KnowledgeGraph, message: str) -> GraphDiff:
                 "role": "user",
                 "content": json.dumps(
                     {
-                        "current_graph": graph.model_dump(),
+                        "current_graph": {
+                            "entities": [entity.model_dump() for entity in graph.entities],
+                            "facts": [fact.model_dump() for fact in graph.facts],
+                            "mentions": [mention.model_dump() for mention in graph.mentions],
+                            "channels": [
+                                {"id": channel.id, "name": channel.name, "kind": channel.kind}
+                                for channel in graph.channels
+                            ],
+                        },
                         "new_statement": message,
                         "response_schema": GraphDiff.model_json_schema(),
                     },
@@ -55,7 +83,6 @@ def _extract_with_openai(graph: KnowledgeGraph, message: str) -> GraphDiff:
 
 
 def _extract_with_heuristics(graph: KnowledgeGraph, message: str) -> GraphDiff:
-    lowered = message.lower()
     operations: list[AddEntityOp | AddFactOp | UpdateEntityOp] = []
 
     person_match = re.search(r"\bmet\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b", message)

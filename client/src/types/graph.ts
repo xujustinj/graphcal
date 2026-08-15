@@ -4,7 +4,44 @@ export type EntityType =
   | "place"
   | "event"
   | "organization"
-  | "thing";
+  | "thing"
+  | "artifact"
+  | "channel";
+
+export type ClientKind = "natural_language" | "structured";
+
+export interface Provenance {
+  channel_id: string;
+  client_kind: ClientKind;
+  source_ref?: string | null;
+  ingested_at?: string | null;
+}
+
+export interface Channel {
+  id: string;
+  name: string;
+  kind: string;
+  client_kind: ClientKind;
+  review_mode: "propose" | "auto_apply";
+  config?: Record<string, unknown>;
+}
+
+export type Locator =
+  | { kind: "artifact" }
+  | { kind: "bbox"; x: number; y: number; width: number; height: number }
+  | { kind: "polygon"; points: [number, number][] }
+  | { kind: "mask"; uri?: string | null; artifact_id?: string | null; format?: string }
+  | { kind: "text_span"; start: number; end: number; page?: number | null }
+  | { kind: "time_range"; start_seconds: number; end_seconds?: number | null }
+  | {
+      kind: "spatiotemporal";
+      start_seconds: number;
+      end_seconds?: number | null;
+      spatial:
+        | { kind: "bbox"; x: number; y: number; width: number; height: number }
+        | { kind: "polygon"; points: [number, number][] }
+        | { kind: "mask"; uri?: string | null; artifact_id?: string | null; format?: string };
+    };
 
 export interface Entity {
   id: string;
@@ -13,6 +50,9 @@ export interface Entity {
   time_start?: string | null;
   time_end?: string | null;
   notes?: string | null;
+  uri?: string | null;
+  media_type?: string | null;
+  content_hash?: string | null;
 }
 
 export interface Fact {
@@ -24,6 +64,18 @@ export interface Fact {
   time_start?: string | null;
   time_end?: string | null;
   source_message?: string | null;
+  attributes?: Record<string, unknown> | null;
+  provenance?: Provenance | null;
+}
+
+export interface Mention {
+  id: string;
+  entity_id: string;
+  artifact_id: string;
+  locator: Locator;
+  time?: string | null;
+  confidence?: number | null;
+  provenance?: Provenance | null;
 }
 
 export interface ChatMessage {
@@ -31,11 +83,14 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   created_at: string;
+  channel_id?: string;
 }
 
 export interface KnowledgeGraph {
   entities: Entity[];
   facts: Fact[];
+  mentions: Mention[];
+  channels: Channel[];
   messages: ChatMessage[];
 }
 
@@ -49,6 +104,16 @@ export interface AddFactOp {
   fact: Fact;
 }
 
+export interface AddMentionOp {
+  op: "add_mention";
+  mention: Mention;
+}
+
+export interface AddChannelOp {
+  op: "add_channel";
+  channel: Channel;
+}
+
 export interface UpdateEntityOp {
   op: "update_entity";
   entity_id: string;
@@ -56,13 +121,22 @@ export interface UpdateEntityOp {
   time_start?: string | null;
   time_end?: string | null;
   notes?: string | null;
+  uri?: string | null;
+  media_type?: string | null;
+  content_hash?: string | null;
 }
 
-export type DiffOperation = AddEntityOp | AddFactOp | UpdateEntityOp;
+export type DiffOperation =
+  | AddEntityOp
+  | AddFactOp
+  | AddMentionOp
+  | AddChannelOp
+  | UpdateEntityOp;
 
 export interface GraphDiff {
   summary: string;
   operations: DiffOperation[];
+  provenance?: Provenance | null;
 }
 
 export interface ChatResponse {

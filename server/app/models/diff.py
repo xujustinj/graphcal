@@ -4,7 +4,10 @@ from typing import Annotated, Literal, Union
 
 from pydantic import BaseModel, Field
 
+from .channel import Channel
 from .graph import Entity, Fact
+from .mention import Mention
+from .provenance import Provenance
 
 
 class AddEntityOp(BaseModel):
@@ -17,6 +20,16 @@ class AddFactOp(BaseModel):
     fact: Fact
 
 
+class AddMentionOp(BaseModel):
+    op: Literal["add_mention"] = "add_mention"
+    mention: Mention
+
+
+class AddChannelOp(BaseModel):
+    op: Literal["add_channel"] = "add_channel"
+    channel: Channel
+
+
 class UpdateEntityOp(BaseModel):
     op: Literal["update_entity"] = "update_entity"
     entity_id: str
@@ -24,10 +37,13 @@ class UpdateEntityOp(BaseModel):
     time_start: str | None = None
     time_end: str | None = None
     notes: str | None = None
+    uri: str | None = None
+    media_type: str | None = None
+    content_hash: str | None = None
 
 
 DiffOperation = Annotated[
-    Union[AddEntityOp, AddFactOp, UpdateEntityOp],
+    Union[AddEntityOp, AddFactOp, AddMentionOp, AddChannelOp, UpdateEntityOp],
     Field(discriminator="op"),
 ]
 
@@ -35,3 +51,4 @@ DiffOperation = Annotated[
 class GraphDiff(BaseModel):
     summary: str
     operations: list[DiffOperation] = Field(default_factory=list)
+    provenance: Provenance | None = None

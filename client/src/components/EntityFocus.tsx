@@ -1,5 +1,5 @@
 import { KnowledgeGraph } from "../types/graph";
-import { entityLabel, factLabel } from "../lib/time";
+import { entityLabel, factLabel, mentionLabel } from "../lib/time";
 
 interface EntityFocusProps {
   graph: KnowledgeGraph;
@@ -25,6 +25,10 @@ export function EntityFocus({ graph, entityId, onClose }: EntityFocusProps) {
   const facts = graph.facts.filter(
     (fact) => fact.subject_id === entityId || fact.object_id === entityId,
   );
+  const mentions = (graph.mentions ?? []).filter((mention) => mention.entity_id === entityId);
+  const mentionsInArtifact = (graph.mentions ?? []).filter(
+    (mention) => mention.artifact_id === entityId,
+  );
 
   return (
     <section className="entity-panel">
@@ -37,6 +41,8 @@ export function EntityFocus({ graph, entityId, onClose }: EntityFocusProps) {
           Close
         </button>
       </header>
+
+      {entity.uri ? <p className="entity-range">{entity.uri}</p> : null}
 
       {(entity.time_start || entity.time_end) && (
         <p className="entity-range">
@@ -56,6 +62,32 @@ export function EntityFocus({ graph, entityId, onClose }: EntityFocusProps) {
           ))}
         </ul>
       )}
+
+      <h3>Mentions</h3>
+      {mentions.length === 0 ? (
+        <p className="entity-empty">No mentions yet.</p>
+      ) : (
+        <ul className="entity-facts">
+          {mentions.map((mention) => (
+            <li key={mention.id}>{mentionLabel(mention, graph)}</li>
+          ))}
+        </ul>
+      )}
+
+      {entity.entity_type === "artifact" ? (
+        <>
+          <h3>Appearing here</h3>
+          {mentionsInArtifact.length === 0 ? (
+            <p className="entity-empty">No entities located in this artifact.</p>
+          ) : (
+            <ul className="entity-facts">
+              {mentionsInArtifact.map((mention) => (
+                <li key={mention.id}>{mentionLabel(mention, graph)}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : null}
     </section>
   );
 }

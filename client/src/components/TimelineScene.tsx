@@ -158,7 +158,9 @@ export function TimelineScene({ graph, focusedEntityId, onSelectEntity }: Timeli
         <directionalLight position={[4, 8, 2]} intensity={1.1} />
         <gridHelper args={[20, 20, "#1e293b", "#0f172a"]} position={[0, -2.4, 0]} />
         <NowMarker />
-        {graph.entities.map((entity) => (
+        {graph.entities
+          .filter((entity) => entity.entity_type !== "channel")
+          .map((entity) => (
           <EntityLine
             key={entity.id}
             entity={entity}

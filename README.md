@@ -49,3 +49,5 @@ Without an API key, a small heuristic extractor handles a few patterns so you ca
 This branch is a deliberate fresh start from the original project vision commit. The old GraphFS prototype remains in git history on `main`.
 
 The product goal is personal PMF: optimize for a single user experience before generalizing storage, sync, or relation rendering.
+
+GraphFS (file vertices), deep mentions (bbox/mask inside a document), and channels (Discord, Instagram, filesystem watchers) are **not product v1**, but they are already first-class in the data model. See [docs/architecture.md](docs/architecture.md).

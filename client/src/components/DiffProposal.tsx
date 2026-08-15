@@ -26,6 +26,21 @@ function renderOperation(operation: GraphDiff["operations"][number], index: numb
       </li>
     );
   }
+  if (operation.op === "add_mention") {
+    return (
+      <li key={index}>
+        Add mention of <strong>{operation.mention.entity_id}</strong> in{" "}
+        {operation.mention.artifact_id} ({operation.mention.locator.kind})
+      </li>
+    );
+  }
+  if (operation.op === "add_channel") {
+    return (
+      <li key={index}>
+        Add channel <strong>{operation.channel.name}</strong> ({operation.channel.client_kind})
+      </li>
+    );
+  }
   return (
     <li key={index}>
       Update entity <strong>{operation.entity_id}</strong>
@@ -43,6 +58,11 @@ export function DiffProposal({ diff, applying, onApply, onDismiss }: DiffProposa
       <header>
         <h2>Proposed graph diff</h2>
         <p>{diff.summary}</p>
+        {diff.provenance ? (
+          <p className="diff-provenance">
+            via {diff.provenance.channel_id} · {diff.provenance.client_kind.replace("_", " ")}
+          </p>
+        ) : null}
       </header>
 
       {diff.operations.length > 0 ? (

@@ -1,7 +1,16 @@
 from __future__ import annotations
 
-from ..models.diff import AddEntityOp, AddFactOp, GraphDiff, UpdateEntityOp
-from ..models.graph import Entity, KnowledgeGraph
+from ..models.diff import (
+    AddChannelOp,
+    AddEntityOp,
+    AddFactOp,
+    AddMentionOp,
+    GraphDiff,
+    UpdateEntityOp,
+)
+from ..models.graph import Entity, Fact, KnowledgeGraph
+from ..models.mention import Mention
+from ..models.provenance import Provenance
 
 
 class DiffApplyError(ValueError):
@@ -9,20 +18,23 @@ class DiffApplyError(ValueError):
 
 
 def apply_diff(graph: KnowledgeGraph, diff: GraphDiff) -> KnowledgeGraph:
-    updated = graph.model_copy(deep=True)
-    pending_ids: set[str] = {entity.id for entity in updated.entities}
+    updated = graph.model_copy(deep=True).ensure_defaults()
+    pending_entity_ids: set[str] = {entity.id for entity in updated.entities}
+    pending_mention_ids: set[str] = {mention.id for mention in updated.mentions}
+    pending_channel_ids: set[str] = {channel.id for channel in updated.channels}
+    provenance = diff.provenance
 
     for operation in diff.operations:
         if isinstance(operation, AddEntityOp):
             entity = operation.entity
-            if entity.id in pending_ids:
+            if entity.id in pending_entity_ids:
                 raise DiffApplyError(f"Entity already exists: {entity.id}")
             if entity.entity_type == "self" and any(
                 existing.entity_type == "self" for existing in updated.entities
             ):
                 raise DiffApplyError("Cannot add a second self entity")
             updated.entities.append(entity)
-            pending_ids.add(entity.id)
+            pending_entity_ids.add(entity.id)
             continue
 
         if isinstance(operation, UpdateEntityOp):
@@ -40,10 +52,10 @@ def apply_diff(graph: KnowledgeGraph, diff: GraphDiff) -> KnowledgeGraph:
             continue
 
         if isinstance(operation, AddFactOp):
-            fact = operation.fact
-            if fact.subject_id not in pending_ids:
+            fact = _with_provenance(operation.fact, provenance)
+            if fact.subject_id not in pending_entity_ids:
                 raise DiffApplyError(f"Unknown subject entity: {fact.subject_id}")
-            if fact.object_id not in pending_ids:
+            if fact.object_id not in pending_entity_ids:
                 raise DiffApplyError(f"Unknown object entity: {fact.object_id}")
             if any(existing.id == fact.id for existing in updated.facts):
                 raise DiffApplyError(f"Fact already exists: {fact.id}")
@@ -51,7 +63,43 @@ def apply_diff(graph: KnowledgeGraph, diff: GraphDiff) -> KnowledgeGraph:
             _extend_entity_times(updated, fact)
             continue
 
+        if isinstance(operation, AddMentionOp):
+            mention = _with_provenance(operation.mention, provenance)
+            if mention.entity_id not in pending_entity_ids:
+                raise DiffApplyError(f"Unknown mentioned entity: {mention.entity_id}")
+            artifact = updated.entity_by_id(mention.artifact_id)
+            if mention.artifact_id not in pending_entity_ids:
+                raise DiffApplyError(f"Unknown artifact: {mention.artifact_id}")
+            if artifact is not None and artifact.entity_type not in {"artifact", "thing"}:
+                raise DiffApplyError(
+                    f"Mention artifact must be an artifact entity: {mention.artifact_id}"
+                )
+            if mention.id in pending_mention_ids:
+                raise DiffApplyError(f"Mention already exists: {mention.id}")
+            updated.mentions.append(mention)
+            pending_mention_ids.add(mention.id)
+            continue
+
+        if isinstance(operation, AddChannelOp):
+            channel = operation.channel
+            if channel.id in pending_channel_ids:
+                raise DiffApplyError(f"Channel already exists: {channel.id}")
+            updated.channels.append(channel)
+            pending_channel_ids.add(channel.id)
+            if channel.id not in pending_entity_ids:
+                updated.entities.append(
+                    Entity(id=channel.id, entity_type="channel", name=channel.name)
+                )
+                pending_entity_ids.add(channel.id)
+            continue
+
     return updated
+
+
+def _with_provenance(record: Fact | Mention, provenance: Provenance | None) -> Fact | Mention:
+    if record.provenance is not None or provenance is None:
+        return record
+    return record.model_copy(update={"provenance": provenance})
 
 
 def _extend_entity_times(graph: KnowledgeGraph, fact) -> None:
@@ -61,7 +109,7 @@ def _extend_entity_times(graph: KnowledgeGraph, fact) -> None:
 
     for entity_id in {fact.subject_id, fact.object_id}:
         entity = graph.entity_by_id(entity_id)
-        if entity is None or entity.entity_type == "self":
+        if entity is None or entity.entity_type in {"self", "channel"}:
             continue
         start = min(filter(None, [entity.time_start, *times]))
         end = max(filter(None, [entity.time_end, *times]))

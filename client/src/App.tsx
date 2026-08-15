@@ -67,7 +67,13 @@ export default function App() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <ChatPanel messages={graph.messages} pending={pending} onSend={handleSend} />
+        <ChatPanel
+          messages={graph.messages.filter(
+            (message) => !message.channel_id || message.channel_id === "channel_web_chat",
+          )}
+          pending={pending}
+          onSend={handleSend}
+        />
         <DiffProposal
           diff={pendingDiff}
           applying={applying}
