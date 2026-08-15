@@ -45,16 +45,17 @@ def test_same_entity_can_have_many_mentions_in_one_artifact() -> None:
             AddEntityOp(
                 entity=Entity(id="person_iu", entity_type="person", name="IU"),
             ),
-            AddEntityOp(
-                entity=Entity(
-                    id="artifact_ig_abc",
-                    entity_type="artifact",
-                    name="IU Instagram post",
-                    uri="https://instagram.com/p/abc.jpg",
-                    media_type="image/jpeg",
-                    time_start="2026-08-01",
-                )
-            ),
+                AddEntityOp(
+                    entity=Entity(
+                        id="artifact_ig_abc",
+                        entity_type="artifact",
+                        name="IU Instagram post",
+                        uri="graphfs://9f2cabc",
+                        content_hash="9f2cabc",
+                        media_type="image/jpeg",
+                        time_start="2026-08-01",
+                    )
+                ),
             AddMentionOp(
                 mention=Mention(
                     id="mention_whole",
@@ -108,7 +109,8 @@ def test_instagram_annotation_writes_like_as_structured_diff() -> None:
                         id="artifact_ig_abc",
                         entity_type="artifact",
                         name="IU Instagram post",
-                        uri="https://instagram.com/p/abc.jpg",
+                        uri="graphfs://9f2cabc",
+                        content_hash="9f2cabc",
                         media_type="image/jpeg",
                     )
                 ),

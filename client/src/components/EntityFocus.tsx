@@ -1,4 +1,5 @@
 import { KnowledgeGraph } from "../types/graph";
+import { graphfsViewPaths } from "../lib/graphfs";
 import { entityLabel, factLabel, mentionLabel } from "../lib/time";
 
 interface EntityFocusProps {
@@ -43,6 +44,19 @@ export function EntityFocus({ graph, entityId, onClose }: EntityFocusProps) {
       </header>
 
       {entity.uri ? <p className="entity-range">{entity.uri}</p> : null}
+
+      {entity.entity_type === "artifact" ? (
+        <>
+          <h3>GraphFS views</h3>
+          <ul className="entity-facts">
+            {graphfsViewPaths(graph, entity).map((path) => (
+              <li key={path}>
+                <code>{path}</code>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
 
       {(entity.time_start || entity.time_end) && (
         <p className="entity-range">

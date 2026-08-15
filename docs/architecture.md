@@ -2,7 +2,15 @@
 
 v1 is a chat loop that proposes graph diffs. The model below is what that loop must not paint into a corner.
 
-GraphCal's core only understands three things: **identities**, **evidence**, and **diffs**. Everything else — chat, Discord, Instagram, a photo folder — is a **channel** talking through a **client**.
+Three layers:
+
+```
+Channels          Graph                 GraphFS
+(ingest / query)  (identities,          (owned bytes +
+                   facts, mentions)      graph-shaped views)
+```
+
+Channels are doors. The graph is identity. GraphFS is where files *live*, and how you can look at that same underlying store arranged more than one way.
 
 ## Identity vs evidence vs claims
 
@@ -14,50 +22,54 @@ GraphCal's core only understands three things: **identities**, **evidence**, and
 
 An entity can have **many mentions**. Mentions are not facts. A fact might be *grounded* in mentions later; it must not be overloaded with pixel coordinates.
 
-This is why GraphFS existed. Files are not a folder tree. They are **artifact entities** — vertices that other identities can be mentioned *inside*. GraphFS v1 was an indexer that turned a directory into file vertices plus metadata edges. That indexer is not required for product v1. The graph must still be able to receive the same writes:
-
-1. `add_entity` with `entity_type: artifact` (uri, media type, hash)
-2. optional file metadata as facts (`has_file_size`, `is_taken_at_time`, …)
-3. later, `add_mention` with a bbox / polygon / mask / text span / time range
-
 A whole-file mention (`locator.kind = artifact`) is the legal default before any detector has run. Deep locators refine that later without splitting IU into a new entity per photo.
 
-## Artifacts (GraphFS, later)
+## GraphFS is not a channel
 
-An artifact is an entity with media coordinates:
+If Discord, Instagram, or chat stores a file *in GraphCal*, the bytes have to land on a filesystem GraphCal owns. A hotlink to an Instagram CDN is provenance, not storage. GraphFS is that owned filesystem.
 
-- `uri` — `file://`, `https://`, object storage, Discord CDN, …
-- `media_type` — `image/jpeg`, `application/pdf`, …
-- `content_hash` — stable identity if the file moves
+It has two faces:
 
-GraphFS becomes a **filesystem channel** whose structured client watches a mount and emits those diffs. It does not need to be a FUSE filesystem. The graph, not the directory tree, is the index.
+1. **Backing store** — content-addressed blobs on disk (`data/graphfs/blobs/{sha256}`). Canonical artifact URI: `graphfs://{sha256}`.
+2. **View** — the same blob projected onto many logical paths from graph relations. No path is privileged. That was the original GraphFS point: a tree is one arrangement, the graph can project others.
 
-Masks should not be inlined as pixel arrays. A segmentation mask is itself an artifact (or a uri on the locator) that points at mask bytes.
+```
+underlying:  data/graphfs/blobs/9f2c…   (one inode, one copy)
+
+views:       /blobs/9f2c…
+             /channels/channel_ig_iu/artifact_ig_abc.jpg
+             /entities/person_iu/artifact_ig_abc.jpg
+             /time/2026/08/01/artifact_ig_abc.jpg
+```
+
+Those view paths are not extra copies and not a second ingest pipeline. They are a *read model* over the graph plus the blob store. A FUSE mount, later, would serve this view. Watching `~/Photos` is still a **channel**: it copies or links bytes into the blob store, then submits a graph diff. The folder watcher is not GraphFS.
+
+Masks follow the same rule: segmentation bytes are another blob; the locator points at `graphfs://…`, never inlined pixels.
 
 ## Channels and clients
 
-A **channel** is a named door into (and later out of) GraphCal: web chat, Discord, a Twitter follow, IU's Instagram, `~/Photos`.
+A **channel** is a named door into (and later out of) GraphCal: web chat, Discord, a Twitter follow, IU's Instagram, a `~/Photos` watcher.
 
-A channel does not write the graph by magic. It is connected by a **client**:
+A channel does not write the graph by magic. It talks through a **client**:
 
 ```
-┌─────────────┐     NL client      ┌──────────────┐
-│ Discord #life│ ─ statements ───► │ extractor    │ ─► GraphDiff (proposed)
-└─────────────┘                    └──────────────┘
-┌─────────────┐  structured client ┌──────────────┐
-│ IU Instagram │ ─ GraphDiff ────► │ apply        │ ─► graph
-│ annotator    │                   └──────────────┘
-└─────────────┘
+┌──────────────┐  NL client         ┌────────────┐
+│ Discord #life│ ─ statements ────► │ extractor  │ ─► GraphDiff (proposed)
+└──────────────┘                    └────────────┘
+┌──────────────┐  structured client ┌────────────┐     ┌─────────┐
+│ IU Instagram │ ─ bytes ─────────► │ GraphFS    │     │         │
+│ annotator    │ ─ GraphDiff ─────► │ apply      │ ──► │  graph  │
+└──────────────┘                    └────────────┘     └─────────┘
 ```
 
 - **Natural-language client** — English in, extraction out. Today's web chat is this client. Queries like "when did I meet Alice?" will use the same door later.
-- **Structured client** — GraphDiff in. No extractor. Used when the channel already knows the graph shape.
+- **Structured client** — GraphDiff in. No extractor. Used when the channel already knows the graph shape. If the diff refers to a new file, the channel puts bytes in GraphFS first, then points the artifact entity at `graphfs://{hash}`. The original URL stays on `provenance.source_ref`.
 
 Review is a **client concern**, not a core concern:
 
 - NL extraction is lossy → the web UI (or a Discord confirm step) proposes, then calls apply.
 - An annotation app already *is* the review UI → it submits a structured diff and apply can be immediate.
-- A trusted watcher (new Instagram post, new file on disk) may write initial artifact metadata before any human looks at it.
+- A trusted watcher may write artifact metadata (and bytes) before any human looks at it.
 
 `review_mode` on a channel records that intent (`propose` vs `auto_apply`) for future channel runtimes. The HTTP apply endpoint still means "commit this diff."
 
@@ -66,6 +78,8 @@ Review is a **client concern**, not a core concern:
 Channel `channel_ig_iu` is a structured client with two cooperating writers.
 
 **1. Watcher, on a new post (no human yet):**
+
+Put the JPEG into GraphFS, then diff the graph. The CDN URL is source provenance, not `entity.uri`.
 
 ```json
 {
@@ -80,7 +94,8 @@ Channel `channel_ig_iu` is a structured client with two cooperating writers.
       "id": "artifact_ig_abc",
       "entity_type": "artifact",
       "name": "IU Instagram 2026-08-01",
-      "uri": "https://…/abc.jpg",
+      "uri": "graphfs://9f2c…",
+      "content_hash": "9f2c…",
       "media_type": "image/jpeg",
       "time_start": "2026-08-01"
     }},
@@ -114,11 +129,11 @@ The app reads pending artifacts from this channel, asks "how much do you like th
 }
 ```
 
-A later vision pass can add a second mention of `person_iu` on the same artifact with `locator.kind = bbox` without touching the like fact. Same entity, many mentions.
+A later vision pass can add a second mention of `person_iu` on the same artifact with `locator.kind = bbox` without touching the like fact. Same entity, many mentions. The file still has one blob and several view paths.
 
 ## Provenance
 
-Every diff, fact, and mention should be able to say **which channel** produced it and **whether a human or an extractor** was in the loop. That is how a Discord sentence, an Instagram JPEG, and a GraphFS file stay distinguishable after they land in one graph.
+Every diff, fact, and mention should be able to say **which channel** produced it and **whether a human or an extractor** was in the loop. That is how a Discord sentence and an Instagram JPEG stay distinguishable after they land in one graph. GraphFS does not appear here as a channel; it is the store the Instagram JPEG was written into.
 
 ## What v1 implements vs defers
 
@@ -129,11 +144,12 @@ Every diff, fact, and mention should be able to say **which channel** produced i
 - Channel registry + provenance on diffs
 - NL client = web chat; structured client = `POST /api/graph/apply`
 - Fact `attributes` for ratings and similar qualifiers
+- GraphFS blob store (`POST /api/artifacts`) and logical view paths
 
 **Later**
 
-- GraphFS directory watcher
-- Discord / Instagram / Twitter channel apps
+- FUSE (or similar) mount of the GraphFS view
+- Discord / Instagram / `~/Photos` channel apps
 - NL query path ("what do I know about IU?")
 - Detectors that propose mention diffs from pixels
 - Relation geometry in the 3D view

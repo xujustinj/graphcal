@@ -1,9 +1,12 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from .channels.clients import GraphCalClients
+from .graphfs.store import BlobStore
+from .graphfs.view import view_paths
 from .models.channel import WEB_CHAT_CHANNEL_ID, Channel
 from .models.diff import AddChannelOp, GraphDiff
 from .models.graph import Entity, Fact, KnowledgeGraph
@@ -14,6 +17,7 @@ from .services.store import GraphStore
 router = APIRouter(prefix="/api")
 store = GraphStore()
 clients = GraphCalClients(store)
+blobs = BlobStore()
 
 
 class ChatRequest(BaseModel):
@@ -40,6 +44,14 @@ class EntityFocusResponse(BaseModel):
     facts: list[Fact]
     mentions: list[Mention]
     mentions_in_artifact: list[Mention]
+    graphfs_paths: list[str] = []
+
+
+class ArtifactPutResponse(BaseModel):
+    content_hash: str
+    uri: str
+    size: int
+    media_type: str | None
 
 
 @router.get("/graph", response_model=KnowledgeGraph)
@@ -82,6 +94,7 @@ def get_entity(entity_id: str) -> EntityFocusResponse:
         facts=graph.facts_for_entity(entity_id),
         mentions=graph.mentions_of_entity(entity_id),
         mentions_in_artifact=graph.mentions_in_artifact(entity_id),
+        graphfs_paths=view_paths(graph, entity),
     )
 
 
@@ -106,3 +119,30 @@ def apply_graph_diff(request: ApplyDiffRequest) -> ApplyDiffResponse:
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     return ApplyDiffResponse(graph=updated)
+
+
+@router.post("/artifacts", response_model=ArtifactPutResponse)
+async def put_artifact(file: UploadFile) -> ArtifactPutResponse:
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Empty file")
+    blob = blobs.put(data, media_type=file.content_type)
+    return ArtifactPutResponse(
+        content_hash=blob.content_hash,
+        uri=blob.uri,
+        size=blob.size,
+        media_type=blob.media_type,
+    )
+
+
+@router.get("/artifacts/{content_hash}")
+def get_artifact_bytes(content_hash: str):
+    try:
+        blob = blobs.get(content_hash)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="Artifact bytes not found") from error
+    return FileResponse(
+        blob.path,
+        media_type=blob.media_type or "application/octet-stream",
+        filename=content_hash,
+    )

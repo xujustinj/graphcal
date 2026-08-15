@@ -50,4 +50,4 @@ This branch is a deliberate fresh start from the original project vision commit.
 
 The product goal is personal PMF: optimize for a single user experience before generalizing storage, sync, or relation rendering.
 
-GraphFS (file vertices), deep mentions (bbox/mask inside a document), and channels (Discord, Instagram, filesystem watchers) are **not product v1**, but they are already first-class in the data model. See [docs/architecture.md](docs/architecture.md).
+GraphFS is **not** a channel. Channels (Discord, Instagram, a `~/Photos` watcher) ingest. GraphFS is the owned blob store plus graph-shaped views of those bytes. Deep mentions (bbox/mask inside a document) live on artifacts in that store. See [docs/architecture.md](docs/architecture.md).
