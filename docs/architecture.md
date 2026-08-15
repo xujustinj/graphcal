@@ -46,6 +46,47 @@ Those view paths are not extra copies and not a second ingest pipeline. They are
 
 Masks follow the same rule: segmentation bytes are another blob; the locator points at `graphfs://…`, never inlined pixels.
 
+## Mounted dropbox: what a VFS can and cannot say
+
+Yes — a virtual filesystem is expressive enough for “a mounted Dropbox you drop documents into GraphFS.” It is not expressive enough to be GraphCal.
+
+POSIX already has the two primitives that matter:
+
+| GraphFS idea | VFS primitive |
+|---|---|
+| One blob, many arrangements | **Hard links** (same inode, many names). This is the native form of the view. |
+| Submit a document | **Create + write + close** on a writable directory. Ingest on `release` (fd close), not on every `write`. |
+| Drop onto a meaning | **Path**. `/inbox` is untyped ingest. `/entities/person_iu/` can add a whole-artifact mention of IU. `/channels/photos/` sets provenance. |
+| Light metadata | **xattrs** (`user.graphcal.channel_id`, …) or a sidecar. Fine for ids and ratings. Bad for polygons and masks. |
+
+A mount that is enough:
+
+```
+/inbox                         writable drop zone (ingest on close)
+/blobs/{hash}                  canonical name
+/channels/{id}/{artifact}      hard link
+/entities/{id}/{artifact}      hard link
+/time/{yyyy}/{mm}/{dd}/…       hard link
+```
+
+Views are read-only (or copy-on-write: a write allocates a new hash and a new artifact). `/inbox` is the only place a Finder drag is a structured client: bytes → blob store → `add_entity(artifact)` diff. Dropping into `/entities/person_iu/` is the same plus a mention. That is still a **client of GraphFS**, not a channel. The mount is a UI over the store.
+
+Where the VFS runs out — stay on graph diffs and other clients:
+
+- bbox / polygon / mask locators (no POSIX object for a region)
+- proposed vs applied review
+- NL statements and queries
+- facts that are not “this path exists”
+
+Those belong in chat, the annotator, or xattr-sized crumbs at most.
+
+**FUSE vs a real tree of hard links.** You can materialize the view on disk without FUSE; inotify on a real `/inbox` is enough to prototype the drop. FUSE wins when the view is large or dynamic and you do not want to maintain millions of directory entries. WebDAV can look like a network Dropbox on more OSes, but usually cannot do real hard links, so it is a weaker expression of “one inode, many paths.”
+
+**Dropbox-the-product** is a channel (API or their client folder), same as Instagram: it puts bytes into GraphFS, then diffs the graph. Mounting GraphFS as a dropbox is the local UX. Subscribing to dropbox.com is unrelated VFS expressiveness.
+
+Atomic-save apps (write temp, rename over target) are the main practical snag; ingest on the final `rename`/`release`, ignore the temp. That is a FUSE implementation detail, not a missing primitive.
+
+
 ## Channels and clients
 
 A **channel** is a named door into (and later out of) GraphCal: web chat, Discord, a Twitter follow, IU's Instagram, a `~/Photos` watcher.
@@ -148,8 +189,8 @@ Every diff, fact, and mention should be able to say **which channel** produced i
 
 **Later**
 
-- FUSE (or similar) mount of the GraphFS view
-- Discord / Instagram / `~/Photos` channel apps
+- FUSE (or materialized hard links) mount: read-only views + writable `/inbox`
+- Discord / Instagram / `~/Photos` / Dropbox-the-product channel apps
 - NL query path ("what do I know about IU?")
 - Detectors that propose mention diffs from pixels
 - Relation geometry in the 3D view

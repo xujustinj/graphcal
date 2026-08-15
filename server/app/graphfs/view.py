@@ -15,6 +15,7 @@ def view_paths(graph: KnowledgeGraph, artifact: Entity) -> list[str]:
     )
     slug = _slug(artifact)
     paths = [f"/blobs/{content_hash or artifact.id}"]
+    # Writable /inbox is a mount-only drop zone, not a stored view path.
 
     channel_ids = _channel_ids_for_artifact(graph, artifact.id)
     for channel_id in sorted(channel_ids):
